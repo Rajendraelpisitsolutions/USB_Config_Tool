@@ -1,0 +1,33 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+publish-*/
+*.dll
+*.exe
+*.pdb
+
+# Release packages kept beside the build
+*.zip
+*.7z
+*.rar
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.csproj.user
+
+# NuGet
+packages/
+*.nupkg
+project.lock.json
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
