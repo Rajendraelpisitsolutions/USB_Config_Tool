@@ -151,10 +151,18 @@ namespace Device_Config_Tool.Models
     /// <summary>One PLC the device polls over Modbus.</summary>
     public class PlcConfiguration
     {
+        /// <summary>How many function-code entries one PLC can hold.</summary>
+        public const int MaxEntries = 4;
+
         public string? SlaveId { get; set; }
-        public string? FunctionCode { get; set; }
-        public string? StartAddress { get; set; }
-        public string? RegisterCount { get; set; }
+
+        /// <summary>
+        /// The reads this PLC performs. Each entry is one function code with its own start address
+        /// and register count, so a PLC can poll several areas - inputs, outputs and registers - in
+        /// the same cycle. Entries left blank are not sent.
+        /// </summary>
+        public PlcEntry[] Entries { get; set; } =
+            { new PlcEntry(), new PlcEntry(), new PlcEntry(), new PlcEntry() };
 
         /// <summary>
         /// What the device says about this PLC: ON, OFF, EXC, WAIT or "-". Reported by the device
@@ -162,5 +170,18 @@ namespace Device_Config_Tool.Models
         /// </summary>
         public string? Status { get; set; }
 
+    }
+
+    /// <summary>One read a PLC performs: a function code, where it starts and how much it covers.</summary>
+    public class PlcEntry
+    {
+        public string? FunctionCode { get; set; }
+        public string? StartAddress { get; set; }
+        public string? RegisterCount { get; set; }
+
+        public bool HasValues =>
+            !string.IsNullOrWhiteSpace(FunctionCode)
+            || !string.IsNullOrWhiteSpace(StartAddress)
+            || !string.IsNullOrWhiteSpace(RegisterCount);
     }
 }

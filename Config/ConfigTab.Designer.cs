@@ -84,23 +84,20 @@
             // The weight is the caption's own width plus a fixed 30, which keeps a short caption
             // like "VAS" from collapsing to a sliver. Text scales uniformly with UiScaler.Factor,
             // so the proportions - and the headroom - hold at every screen size.
-            foreach (float weight in new[]
-            {
-                108F,   // Device Info
-                122F,   // Device Config
-                134F,   // Network Config
-                131F,   // Modbus Config
-                117F,   // ElapsedTime
-                151F,   // Application Config
-                 62F,   // VAS
-                104F,   // N58 Config
-                117F,   // Signal Config
-                 85F,   // Logging
-                 84F    // Update
-            })
-            {
-                tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, weight));
-            }
+            // Written out one per line rather than as a loop: the Windows Forms designer parses
+            // InitializeComponent itself and refuses to open a form whose generated code contains
+            // control flow, which is why it reported "the designer cannot process the code".
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 108F));   // Device Info
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 122F));   // Device Config
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 134F));   // Network Config
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 131F));   // Modbus Config
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 117F));   // ElapsedTime
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 151F));   // Application Config
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62F));    // VAS
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 104F));   // N58 Config
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 117F));   // Signal Config
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 85F));    // Logging
+            tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 84F));    // Update
             // The status area and the icon take exactly what they need, so the tabs get the rest.
             tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));

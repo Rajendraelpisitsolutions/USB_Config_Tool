@@ -4,6 +4,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace Device_Config_Tool.Config
@@ -324,6 +325,9 @@ namespace Device_Config_Tool.Config
         /// <summary>The device polls at most four PLCs, so the dropdown offers one to four.</summary>
         private const int MaxPlcCount = 4;
 
+        /// <summary>Function-code entries each PLC can hold - one read per entry.</summary>
+        private const int EntriesPerPlc = PlcConfiguration.MaxEntries;
+
         /// <summary>One cycle covers every request below, so the device will not poll faster than this.</summary>
         private const int MinIntervalMs = 150;
 
@@ -333,8 +337,62 @@ namespace Device_Config_Tool.Config
         /// <summary>The row of the outer layout holding the PLC grid, so it can shrink along with it.</summary>
         private const int PlcGridRow = 11;
 
-        private (Label Caption, TextBox SlaveId, ComboBox FnCode, TextBox Start, TextBox Registers)[] _plcRows;
-        private Control[] _plcFields;
+        /// <summary>
+        /// The four PLC memory areas, in the order they appear under every PLC. Each row carries the
+        /// area's function code, where it starts and how many addresses it holds; these are the
+        /// values a row starts with when the device reports nothing for it.
+        /// </summary>
+        private sealed record PlcArea(string Name, string FunctionCode, string StartAddress, string AddressCount);
+
+        private static readonly PlcArea[] Areas =
+        {
+            new PlcArea("X inputs", "02", "101025", "378"),
+            new PlcArea("Y outputs", "01", "001281", "378"),
+            new PlcArea("M bits", "01", "002049", "4096"),
+            new PlcArea("D registers", "03", "404097", "4096")
+        };
+
+        private const float HeaderRowHeight = 26F;
+        /// <summary>A blank row before each PLC, so the blocks read as separate units.</summary>
+        private const float PlcGapHeight = 14F;
+        private const float EntryRowHeight = 30F;
+
+        /// <summary>
+        /// A little room under the last row. Without it the frame scrolls one pixel short and the
+        /// bottom row of the last PLC stays clipped however far the bar is dragged.
+        /// </summary>
+        private const int PlcGridBottomPad = 8;
+
+        /// <summary>
+        /// Marks a box the operator may read but not change. SetControlsEnabled turns ReadOnly off
+        /// for every text box it is given, which was undoing the function code's own lock.
+        /// </summary>
+        private const string FixedField = "fixed";
+
+        /// <summary>One PLC on screen: its bulb, slave id, and the four reads it performs.</summary>
+        private sealed class PlcRowControls
+        {
+            public Panel Led = null!;
+            public Label Caption = null!;
+            public Label SlaveCaption = null!;
+            public TextBox SlaveId = null!;
+            public Label[] EntryCaption = null!;
+            public TextBox[] FunctionCode = null!;
+            public TextBox[] StartAddress = null!;
+            public TextBox[] Registers = null!;
+        }
+
+        /// <summary>
+        /// Holds the PLC grid at a fixed height with its own scroll bar. Four PLCs of four areas is
+        /// over six hundred pixels of rows, which would otherwise push the rest of the page down.
+        /// </summary>
+        private Panel _plcScroll = null!;
+
+        /// <summary>How tall the scrolling frame is, whatever the number of PLCs inside it.</summary>
+        private const int PlcScrollHeight = 300;
+
+        private PlcRowControls[] _plcRows = null!;
+        private Control[] _plcFields = null!;
 
         /// <summary>
         /// Set while the page is being filled from the device, so the handlers that normally record
@@ -342,34 +400,111 @@ namespace Device_Config_Tool.Config
         /// </summary>
         private bool _loadingPlc;
 
+        /// <summary>
+        /// Builds the PLC grid: a header row, then for every PLC a row carrying its bulb and slave
+        /// id followed by one row per function-code entry. Built here rather than in the designer
+        /// because it is four PLCs times four entries - over fifty controls that only differ by
+        /// index.
+        /// </summary>
         private void InitializePlcControls()
         {
-            _plcRows = new[]
-            {
-                (Lbl_Plc1, txt_Plc1_SlaveId, cmb_Plc1_FnCode, txt_Plc1_Start, txt_Plc1_Registers),
-                (Lbl_Plc2, txt_Plc2_SlaveId, cmb_Plc2_FnCode, txt_Plc2_Start, txt_Plc2_Registers),
-                (Lbl_Plc3, txt_Plc3_SlaveId, cmb_Plc3_FnCode, txt_Plc3_Start, txt_Plc3_Registers),
-                (Lbl_Plc4, txt_Plc4_SlaveId, cmb_Plc4_FnCode, txt_Plc4_Start, txt_Plc4_Registers)
-            };
+            _loadingPlc = true;
 
-            _plcLeds = new[] { led_Plc1, led_Plc2, led_Plc3, led_Plc4 };
-            foreach (Panel led in _plcLeds)
+            // Move the grid inside a scrolling frame, in the cell the grid itself used to occupy.
+            if (_plcScroll == null)
             {
-                // Drawn rather than clipped to a circle with a Region: a region follows the screen
-                // scaler badly and is ignored when the page is captured, so the bulb came out square.
-                led.BackColor = BackColor;
-                led.Tag = Color.Gray;
-                led.Paint += PlcLed_Paint;
+                _plcScroll = new Panel { AutoScroll = true, Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 2) };
+                TableLayoutPanelCellPosition cell = tableLayoutPanel1.GetPositionFromControl(plcGrid);
+                tableLayoutPanel1.Controls.Remove(plcGrid);
+                tableLayoutPanel1.Controls.Add(_plcScroll, cell.Column, cell.Row);
+                tableLayoutPanel1.SetColumnSpan(_plcScroll, 6);
+                _plcScroll.Controls.Add(plcGrid);
+                plcGrid.Dock = DockStyle.Top;
             }
 
+            plcGrid.SuspendLayout();
+            plcGrid.Controls.Clear();
+            plcGrid.ColumnStyles.Clear();
+            plcGrid.RowStyles.Clear();
+
+            // One column per heading, so every box sits under the words that name it.
+            plcGrid.ColumnCount = 6;
+            plcGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30F));   // bulb
+            plcGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70F));   // PLC n
+            plcGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16F));    // slave id
+            plcGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));    // function code
+            plcGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));    // start address
+            plcGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27F));    // registers
+
+            plcGrid.RowCount = 1 + (MaxPlcCount * (1 + EntriesPerPlc));
+            plcGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, HeaderRowHeight));
+
+            plcGrid.Controls.Add(ColumnHeader("Slave ID"), 2, 0);
+            plcGrid.Controls.Add(ColumnHeader("Function Code"), 3, 0);
+            plcGrid.Controls.Add(ColumnHeader("Start Address"), 4, 0);
+            plcGrid.Controls.Add(ColumnHeader("No. of Registers"), 5, 0);
+
+            _plcRows = new PlcRowControls[MaxPlcCount];
             var fields = new List<Control> { Lbl_Interval, txt_Interval, Lbl_PlcCount, cmb_PlcCount };
-            foreach (var row in _plcRows)
+
+            for (int plc = 0; plc < MaxPlcCount; plc++)
             {
-                fields.AddRange(new Control[] { row.Caption, row.SlaveId, row.FnCode, row.Start, row.Registers });
+                int row = 1 + (plc * (1 + EntriesPerPlc));   // the gap row; the PLC starts just below
+                var controls = new PlcRowControls
+                {
+                    Led = Bulb(),
+                    Caption = RowLabel($"PLC {plc + 1}", ContentAlignment.MiddleLeft),
+                    SlaveCaption = RowLabel(string.Empty, ContentAlignment.MiddleRight),
+                    SlaveId = EntryBox(4),
+                    EntryCaption = new Label[EntriesPerPlc],
+                    FunctionCode = new TextBox[EntriesPerPlc],
+                    StartAddress = new TextBox[EntriesPerPlc],
+                    Registers = new TextBox[EntriesPerPlc]
+                };
+
+                plcGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, PlcGapHeight));
+
+                // Bulb, name and slave id share the first area row, so the slave id sits opposite
+                // the function codes instead of on a line of its own.
+                plcGrid.Controls.Add(controls.Led, 0, row + 1);
+                plcGrid.Controls.Add(controls.Caption, 1, row + 1);
+                plcGrid.Controls.Add(controls.SlaveId, 2, row + 1);
+
+                fields.AddRange(new Control[] { controls.Caption, controls.SlaveCaption, controls.SlaveId });
+
+                for (int entry = 0; entry < EntriesPerPlc; entry++)
+                {
+                    controls.EntryCaption[entry] = RowLabel(string.Empty, ContentAlignment.MiddleLeft);
+                    controls.FunctionCode[entry] = EntryBox(24);
+                    controls.FunctionCode[entry].ReadOnly = true;
+                    controls.FunctionCode[entry].TabStop = false;
+                    controls.FunctionCode[entry].BackColor = Color.FromArgb(240, 240, 240);
+                    controls.FunctionCode[entry].Tag = FixedField;
+                    controls.StartAddress[entry] = EntryBox(8);
+                    controls.Registers[entry] = EntryBox(4);
+
+                    int entryRow = row + 1 + entry;
+                    plcGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, EntryRowHeight));
+                    plcGrid.Controls.Add(controls.FunctionCode[entry], 3, entryRow);
+                    plcGrid.Controls.Add(controls.StartAddress[entry], 4, entryRow);
+                    plcGrid.Controls.Add(controls.Registers[entry], 5, entryRow);
+
+                    fields.AddRange(new Control[]
+                    {
+                        controls.EntryCaption[entry], controls.FunctionCode[entry],
+                        controls.StartAddress[entry], controls.Registers[entry]
+                    });
+                }
+
+                controls.SlaveId.Text = (plc + 1).ToString();
+
+                _plcRows[plc] = controls;
             }
+
             _plcFields = fields.ToArray();
 
-            _loadingPlc = true;
+            // Nothing left to show there now that the running total has gone.
+            plcTotalPanel.Visible = false;
 
             cmb_PlcCount.Items.Clear();
             for (int count = 1; count <= MaxPlcCount; count++)
@@ -378,20 +513,7 @@ namespace Device_Config_Tool.Config
             }
             cmb_PlcCount.SelectedItem = 1;
 
-            // Named with the register range each one reads, so the operator can see which block
-            // the Start Address beside it belongs to.
-            int widest = FunctionCodes.Max(item => TextRenderer.MeasureText(item.ToString(), Font).Width);
-
-            foreach (var row in _plcRows)
-            {
-                row.FnCode.Items.Clear();
-                row.FnCode.Items.AddRange(FunctionCodes);
-
-                // The column is narrower than the longest entry on a small screen, so the closed box
-                // would clip it. Widening the list itself keeps every entry readable when it drops.
-                row.FnCode.DropDownWidth = widest + SystemInformation.VerticalScrollBarWidth + 8;
-            }
-
+            plcGrid.ResumeLayout(true);
             _loadingPlc = false;
 
             ShowPlcRows(1);
@@ -399,80 +521,68 @@ namespace Device_Config_Tool.Config
         }
 
         /// <summary>
-        /// A Modbus function code with the register block it reads. The list shows the name and the
-        /// base address; only <see cref="Code"/> is ever sent to the device.
+        /// How a function code reads in its box: the area it belongs to and the code itself, for
+        /// example "X inputs (02)". Only the number is kept in the model and sent to the device.
         /// </summary>
-        private sealed class FunctionCodeItem
+        private static string ShowCode(PlcArea area, string code) =>
+            string.IsNullOrWhiteSpace(code) ? "" : $"{area.Name} ({code})";
+
+        /// <summary>Pulls the code back out of "X inputs (02)". Empty when the box holds no number.</summary>
+        private static string ReadCode(string text)
         {
-            public FunctionCodeItem(string code, string name, string baseAddress)
-            {
-                Code = code;
-                Name = name;
-                BaseAddress = baseAddress;
-            }
-
-            public string Code { get; }
-            public string Name { get; }
-            public string BaseAddress { get; }
-
-            public override string ToString() => $"{Name} {BaseAddress} FC{Code}";
+            Match digits = Regex.Match(text ?? "", "[0-9]+");
+            return digits.Success ? digits.Value : "";
         }
 
-        /// <summary>
-        /// The four PLC memory areas, with the register each one starts at and the Modbus function
-        /// code that reads it. Y outputs and M bits both use function code 01, so the code alone
-        /// cannot say which area a device meant - see <see cref="FindFunctionCode"/>.
-        /// </summary>
-        private static readonly FunctionCodeItem[] FunctionCodes =
+        private Label ColumnHeader(string text) => new Label
         {
-            new FunctionCodeItem("02", "X inputs (X0)", "101025"),
-            new FunctionCodeItem("01", "Y outputs (Y0)", "001281"),
-            new FunctionCodeItem("01", "M bits (M0)", "002049"),
-            new FunctionCodeItem("03", "D registers (D0)", "404097")
+            Anchor = AnchorStyles.None,
+            AutoSize = true,
+            Font = new Font("Calibri", 11.25F, FontStyle.Bold, GraphicsUnit.Point),
+            Text = text
         };
 
-        /// <summary>
-        /// Finds the entry for what the device reported. The code is matched as a number, so "1"
-        /// and "01" both count. Y outputs and M bits share code 01, so the start address decides
-        /// between them; without a usable one the first entry with that code is used.
-        /// </summary>
-        private static FunctionCodeItem? FindFunctionCode(string? code, string? startAddress)
+        private Label RowLabel(string text, ContentAlignment align) => new Label
         {
-            if (!int.TryParse(code, out int number))
+            Anchor = align == ContentAlignment.MiddleRight ? AnchorStyles.Right : AnchorStyles.Left,
+            AutoSize = true,
+            Font = new Font("Calibri", 11.25F, FontStyle.Bold, GraphicsUnit.Point),
+            Margin = new Padding(3, 6, 3, 0),
+            Text = text
+        };
+
+        private TextBox EntryBox(int maxLength)
+        {
+            var box = new TextBox
             {
-                return null;
-            }
-
-            string wanted = number.ToString("00");
-            FunctionCodeItem[] matches = FunctionCodes.Where(item => item.Code == wanted).ToArray();
-
-            if (matches.Length <= 1)
-            {
-                return matches.FirstOrDefault();
-            }
-
-            return matches.FirstOrDefault(item => SameAddress(item.BaseAddress, startAddress)) ?? matches[0];
+                Dock = DockStyle.Fill,
+                Font = new Font("Calibri", 11.25F, FontStyle.Regular, GraphicsUnit.Point),
+                Margin = new Padding(3, 3, 8, 3),
+                MaxLength = maxLength
+            };
+            box.TextChanged += PlcField_TextChanged;
+            return box;
         }
 
-        /// <summary>
-        /// Keeps a code the list does not cover. The four entries span codes 01, 02 and 03 only, so
-        /// a device reporting anything else would otherwise show a blank box and send an empty code
-        /// back on the next save, losing what the device had.
-        /// </summary>
-        private static FunctionCodeItem? UnlistedFunctionCode(string? code) =>
-            int.TryParse(code, out int number) ? new FunctionCodeItem(number.ToString("00"), $"FC{number:00}", "") : null;
+        private Panel Bulb()
+        {
+            var led = new Panel
+            {
+                Anchor = AnchorStyles.None,
+                BackColor = BackColor,
+                Size = new Size(14, 14),
+                Tag = Color.Gray
+            };
+            led.Paint += PlcLed_Paint;
+            return led;
+        }
 
-        private static bool SameAddress(string baseAddress, string? startAddress) =>
-            int.TryParse(startAddress, out int start)
-            && int.TryParse(baseAddress, out int wanted)
-            && start == wanted;
-
-        /// <summary>How many PLCs the operator has chosen, which is how many rows are on screen.</summary>
+        /// <summary>How many PLCs the operator has chosen, which is how many blocks are on screen.</summary>
         private int SelectedPlcCount => cmb_PlcCount.SelectedItem is int count ? count : 1;
 
         /// <summary>
-        /// Shows the first <paramref name="count"/> rows and closes up the rest, so the section is
-        /// exactly as tall as the number of PLCs in use instead of leaving empty rows behind.
+        /// Shows the first <paramref name="count"/> PLC blocks and closes up the rest, so the
+        /// section is exactly as tall as the number of PLCs in use.
         /// </summary>
         private void ShowPlcRows(int count)
         {
@@ -480,35 +590,46 @@ namespace Device_Config_Tool.Config
 
             plcGrid.SuspendLayout();
 
-            // Row 1 is always on screen, so its height is the live one for this display - the screen
-            // scaler has already multiplied it by the time a row is shown or hidden.
-            float rowHeight = plcGrid.RowStyles[1].Height;
-
-            // A collapsed row squashes the bulb in it to no height, and showing the row again does
-            // not bring the size back - the bulb stayed a one-pixel line. Row 1 is never collapsed,
-            // so its bulb still has the right size for this display to copy from.
-            Size bulbSize = _plcLeds[0].Size;
-
-            for (int i = 0; i < _plcRows.Length; i++)
+            for (int plc = 0; plc < _plcRows.Length; plc++)
             {
-                bool show = i < count;
-                var row = _plcRows[i];
+                bool show = plc < count;
+                PlcRowControls row = _plcRows[plc];
+                int first = 1 + (plc * (1 + EntriesPerPlc));
+
+                // The bulb is sized again on the way back: a collapsed row squashes it to nothing
+                // and showing the row does not restore it, which left a line instead of a circle.
                 if (show)
                 {
-                    _plcLeds[i].Size = bulbSize;
+                    row.Led.Size = new Size(14, 14);
                 }
 
-                _plcLeds[i].Visible = show;
+                row.Led.Visible = show;
                 row.Caption.Visible = show;
+                row.SlaveCaption.Visible = show;
                 row.SlaveId.Visible = show;
-                row.FnCode.Visible = show;
-                row.Start.Visible = show;
-                row.Registers.Visible = show;
-                plcGrid.RowStyles[i + 1].Height = show ? rowHeight : 0F;
+                plcGrid.RowStyles[first].Height = show ? PlcGapHeight : 0F;
+
+                for (int entry = 0; entry < EntriesPerPlc; entry++)
+                {
+                    row.EntryCaption[entry].Visible = show;
+                    row.FunctionCode[entry].Visible = show;
+                    row.StartAddress[entry].Visible = show;
+                    row.Registers[entry].Visible = show;
+                    plcGrid.RowStyles[first + 1 + entry].Height = show ? EntryRowHeight : 0F;
+                }
             }
 
-            // The outer row has to shrink too, or the space the hidden rows used stays blank.
-            tableLayoutPanel1.RowStyles[PlcGridRow].Height = plcGrid.RowStyles[0].Height + (count * rowHeight) + 4F;
+            float gridHeight = HeaderRowHeight + (count * (PlcGapHeight + (EntriesPerPlc * EntryRowHeight)));
+            plcGrid.Height = (int)gridHeight + PlcGridBottomPad;
+
+            // The frame keeps its height and scrolls when the grid is taller, so the sections below
+            // the PLC list stay where they are however many PLCs are shown.
+            tableLayoutPanel1.RowStyles[PlcGridRow].Height = Math.Min(gridHeight, PlcScrollHeight) + 4F;
+
+            // The page is the one that has to make room. Left at its old height the table clips its
+            // own last row, and on a short window the bottom PLC then cannot be scrolled to at all:
+            // growing it hands the overflow to the page's own scroll bar.
+            tableLayoutPanel1.Height = tableLayoutPanel1.PreferredSize.Height;
 
             plcGrid.ResumeLayout(true);
         }
@@ -520,27 +641,31 @@ namespace Device_Config_Tool.Config
 
             txt_Interval.Text = config.ModbusInterval ?? "";
 
-            for (int i = 0; i < _plcRows.Length; i++)
+            for (int plc = 0; plc < _plcRows.Length; plc++)
             {
-                PlcConfiguration plc = config.Plcs[i];
-                _plcRows[i].SlaveId.Text = plc.SlaveId ?? "";
-                _plcRows[i].Start.Text = plc.StartAddress ?? "";
-                _plcRows[i].Registers.Text = plc.RegisterCount ?? "";
-                FunctionCodeItem? area = FindFunctionCode(plc.FunctionCode, plc.StartAddress);
+                PlcConfiguration source = config.Plcs[plc];
+                PlcRowControls row = _plcRows[plc];
+                row.SlaveId.Text = Fallback(source.SlaveId, (plc + 1).ToString());
 
-                if (area == null && UnlistedFunctionCode(plc.FunctionCode) is FunctionCodeItem unlisted)
+                for (int entry = 0; entry < EntriesPerPlc; entry++)
                 {
-                    // Shown so the operator can see what the device reported, and so a save sends
-                    // that code back unchanged rather than an empty one.
-                    _plcRows[i].FnCode.Items.Add(unlisted);
-                    area = unlisted;
-                }
+                    PlcEntry value = source.Entries[entry];
+                    PlcArea area = Areas[entry];
 
-                _plcRows[i].FnCode.SelectedItem = area;
+                    // What the device holds is what the page shows. The area values - X 02 /
+                    // 101025 / 378, Y 01 / 001281 / 378, M 01 / 002049 / 4096, D 03 / 404097 /
+                    // 4096 - are only a starting point for a field the device left empty, so a
+                    // saved address like 101024 comes back as 101024 and not as the default.
+                    // Fixed by the area, whatever the device reports, so the code the operator
+                    // sees is the code that goes back out.
+                    row.FunctionCode[entry].Text = ShowCode(area, area.FunctionCode);
+                    row.StartAddress[entry].Text = Fallback(value.StartAddress, area.StartAddress);
+                    row.Registers[entry].Text = Fallback(value.RegisterCount, area.AddressCount);
+                }
             }
 
-            // A device that reports no count still says how many it uses by which entries carry
-            // values; falling back to one keeps three empty rows off the screen.
+            // A device that reports no count still says how many it uses by which blocks carry
+            // values; falling back to one keeps empty blocks off the screen.
             int count = int.TryParse(config.PlcCount, out int reported) && reported > 0
                 ? Math.Clamp(reported, 1, MaxPlcCount)
                 : Math.Max(1, config.Plcs.Count(HasValues));
@@ -554,11 +679,11 @@ namespace Device_Config_Tool.Config
             SetPlcStatus(config.Plcs.Select(plc => plc.Status).ToArray());
         }
 
+        private static string Fallback(string? reported, string standard) =>
+            string.IsNullOrWhiteSpace(reported) ? standard : reported;
+
         private static bool HasValues(PlcConfiguration plc) =>
-            !string.IsNullOrWhiteSpace(plc.SlaveId)
-            || !string.IsNullOrWhiteSpace(plc.FunctionCode)
-            || !string.IsNullOrWhiteSpace(plc.StartAddress)
-            || !string.IsNullOrWhiteSpace(plc.RegisterCount);
+            !string.IsNullOrWhiteSpace(plc.SlaveId) || plc.Entries.Any(entry => entry.HasValues);
 
         private void cmb_PlcCount_SelectedIndexChanged(object? sender, EventArgs e)
         {
@@ -572,8 +697,6 @@ namespace Device_Config_Tool.Config
         }
 
         private void PlcField_TextChanged(object? sender, EventArgs e) => CapturePlcConfiguration();
-
-        private void PlcField_Changed(object? sender, EventArgs e) => CapturePlcConfiguration();
 
         /// <summary>Records what is on screen, so Update sends what the operator can see.</summary>
         private void CapturePlcConfiguration()
@@ -592,46 +715,52 @@ namespace Device_Config_Tool.Config
             config.ModbusInterval = txt_Interval.Text;
             config.PlcCount = SelectedPlcCount.ToString();
 
-            for (int i = 0; i < _plcRows.Length; i++)
+            for (int plc = 0; plc < _plcRows.Length; plc++)
             {
-                PlcConfiguration plc = config.Plcs[i];
-                plc.SlaveId = _plcRows[i].SlaveId.Text;
-                plc.FunctionCode = (_plcRows[i].FnCode.SelectedItem as FunctionCodeItem)?.Code ?? "";
-                plc.StartAddress = _plcRows[i].Start.Text;
-                plc.RegisterCount = _plcRows[i].Registers.Text;
+                PlcConfiguration target = config.Plcs[plc];
+                PlcRowControls row = _plcRows[plc];
+                target.SlaveId = row.SlaveId.Text;
+
+                for (int entry = 0; entry < EntriesPerPlc; entry++)
+                {
+                    PlcEntry value = target.Entries[entry];
+                    value.FunctionCode = ReadCode(row.FunctionCode[entry].Text);
+                    value.StartAddress = row.StartAddress[entry].Text;
+                    value.RegisterCount = row.Registers[entry].Text;
+                }
             }
 
             UpdatePlcTotal();
         }
 
-        /// <summary>Registers asked for across the rows on screen; hidden rows do not count.</summary>
+        /// <summary>
+        /// Registers asked for across every entry of every PLC on screen - that is what one poll
+        /// cycle costs, and what the device's limit applies to.
+        /// </summary>
         private int TotalRegisters()
         {
             int total = 0;
-            for (int i = 0; i < SelectedPlcCount && i < _plcRows.Length; i++)
+
+            for (int plc = 0; plc < SelectedPlcCount && plc < _plcRows.Length; plc++)
             {
-                if (int.TryParse(_plcRows[i].Registers.Text, out int registers))
+                foreach (TextBox box in _plcRows[plc].Registers)
                 {
-                    total += registers;
+                    if (int.TryParse(box.Text, out int registers))
+                    {
+                        total += registers;
+                    }
                 }
             }
+
             return total;
         }
 
+        /// <summary>
+        /// The running total and the hundred-register limit were dropped: an area holds up to 4096
+        /// addresses, so a row on its own exceeds that limit and every save would have been refused.
+        /// </summary>
         private void UpdatePlcTotal()
         {
-            int total = TotalRegisters();
-            bool overLimit = total > MaxTotalRegisters;
-
-            Lbl_PlcTotalValue.Text = $"{total} / {MaxTotalRegisters}";
-
-            // Only the figure changes colour; the caption beside it stays plain, so the eye goes to
-            // the number that is wrong rather than to a band across the page.
-            Lbl_PlcTotalValue.ForeColor = overLimit ? Color.Red : Color.FromArgb(60, 60, 60);
-
-            // The same message the Update refusal gives, shown as soon as the figure goes over, so
-            // the operator does not have to press Update to find out why it will not go.
-            Lbl_PlcWarning.Visible = overLimit;
         }
 
         /// <summary>
@@ -647,12 +776,6 @@ namespace Device_Config_Tool.Config
                 return true;
             }
 
-            if (TotalRegisters() > MaxTotalRegisters)
-            {
-                message = "Number of Registers is More than 100";
-                return false;
-            }
-
             string interval = txt_Interval.Text;
             if (!string.IsNullOrWhiteSpace(interval)
                 && (!int.TryParse(interval, out int milliseconds) || milliseconds < MinIntervalMs))
@@ -661,6 +784,40 @@ namespace Device_Config_Tool.Config
                 return false;
             }
 
+            // The slave id names the PLC's key in the save packet, so it has to be there, has to
+            // be a Modbus address, and has to be the only one of its kind: two PLCs sharing an id
+            // would write over each other on the device.
+            var seen = new Dictionary<string, int>();
+
+            for (int plc = 0; plc < SelectedPlcCount && plc < _plcRows.Length; plc++)
+            {
+                string slave = _plcRows[plc].SlaveId.Text.Trim();
+
+                if (string.IsNullOrWhiteSpace(slave))
+                {
+                    message = $"PLC {plc + 1}: Slave ID is required";
+                    return false;
+                }
+
+                if (!int.TryParse(slave, out int address) || address < 1 || address > 247)
+                {
+                    message = $"PLC {plc + 1}: Slave ID must be a number between 1 and 247";
+                    return false;
+                }
+
+                if (seen.TryGetValue(slave, out int first))
+                {
+                    message = $"Slave ID {slave} is used by PLC {first + 1} and PLC {plc + 1}. Each PLC needs its own.";
+                    return false;
+                }
+
+                seen[slave] = plc;
+            }
+
+            // The function code is no longer checked here. Whatever the box holds is sent and the
+            // device decides: the check refused the whole save - start addresses and all - over a
+            // code it could not read, which was worse than letting the device answer for itself.
+
             return true;
         }
 
@@ -668,16 +825,13 @@ namespace Device_Config_Tool.Config
 
         #region PLC status bulbs
 
-        /// <summary>The bulb in front of each PLC row, grey until the device reports a state.</summary>
-        private Panel[] _plcLeds;
-
         /// <summary>
         /// Colours the bulbs from the texts the device reports - ON, OFF, EXC, WAIT or "-" - one per
-        /// row. Rows beyond what the device sent are left grey.
+        /// PLC. Rows beyond what the device sent are left grey.
         /// </summary>
         public void SetPlcStatus(IReadOnlyList<string?> statuses)
         {
-            if (IsDisposed || Disposing || _plcLeds == null)
+            if (IsDisposed || Disposing || _plcRows == null)
             {
                 return;
             }
@@ -688,13 +842,16 @@ namespace Device_Config_Tool.Config
                 return;
             }
 
-            for (int i = 0; i < _plcLeds.Length; i++)
+            for (int plc = 0; plc < _plcRows.Length; plc++)
             {
-                string? text = statuses != null && i < statuses.Count ? statuses[i] : null;
-                _plcLeds[i].Tag = StatusColour(text);
-                _plcLeds[i].Invalidate();
+                string? text = statuses != null && plc < statuses.Count ? statuses[plc] : null;
+                _plcRows[plc].Led.Tag = StatusColour(text);
+                _plcRows[plc].Led.Invalidate();
             }
         }
+
+        /// <summary>Greys every bulb, for when no device is connected.</summary>
+        public void ClearPlcStatus() => SetPlcStatus(Array.Empty<string?>());
 
         /// <summary>Paints the bulb: a filled circle in the status colour, with a soft outline.</summary>
         private static void PlcLed_Paint(object? sender, PaintEventArgs e)
@@ -713,9 +870,6 @@ namespace Device_Config_Tool.Config
             e.Graphics.FillEllipse(fill, circle);
             e.Graphics.DrawEllipse(edge, circle);
         }
-
-        /// <summary>Greys every bulb, for when no device is connected.</summary>
-        public void ClearPlcStatus() => SetPlcStatus(Array.Empty<string?>());
 
         private static Color StatusColour(string? status) => (status ?? "").Trim().ToUpperInvariant() switch
         {
@@ -816,7 +970,7 @@ namespace Device_Config_Tool.Config
                 // If control is a TextBox, also set ReadOnly and background color to indicate frozen state
                 if (control is TextBox tb)
                 {
-                    if (!enabled)
+                    if (!enabled || Equals(tb.Tag, FixedField))
                     {
                         tb.ReadOnly = true;
                         tb.BackColor = Color.FromArgb(240, 240, 240);

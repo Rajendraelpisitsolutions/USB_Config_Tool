@@ -609,16 +609,78 @@ namespace Device_Config_Tool.Service
 
                     };
 
-                    // The PLCs the device polls arrive as PLC1_... to PLC4_... Entries the device
-                    // does not report stay empty, which is how an unused PLC looks on the page.
+                    // Each PLC arrives as one key named by its slave id - PLC1>02:101025:378;...
+                    // - holding its reads in area order. The slave id is unique, so the key says
+                    // which PLC the values belong to and each read lands in its own area slot.
                     PlcConfiguration[] plcs = signalConfiguration.Plcs;
+                    int slot = 0;
+
+                    foreach (KeyValuePair<string, string> item in signalData)
+                    {
+                        Match block = Regex.Match(item.Key, @"^PLC(\d+)$");
+                        if (!block.Success || slot >= plcs.Length)
+                        {
+                            continue;
+                        }
+
+                        plcs[slot].SlaveId = block.Groups[1].Value;
+
+                        // Groups are positional: the first is X inputs, the second Y outputs, the
+                        // third M bits, the fourth D registers. An empty group is an area this PLC
+                        // does not read, and it keeps the ones after it in their own places.
+                        string[] reads = item.Value.Split(';');
+                        for (int entry = 0; entry < PlcConfiguration.MaxEntries; entry++)
+                        {
+                            PlcEntry value = plcs[slot].Entries[entry];
+                            string[] parts = entry < reads.Length
+                                ? reads[entry].Split(':')
+                                : Array.Empty<string>();
+
+                            value.FunctionCode = parts.Length > 0 ? parts[0].Trim() : string.Empty;
+                            value.StartAddress = parts.Length > 1 ? parts[1].Trim() : string.Empty;
+                            value.RegisterCount = parts.Length > 2 ? parts[2].Trim() : string.Empty;
+                        }
+
+                        slot++;
+                    }
+
+                    // PLC<n>_Status is sent whichever form the values came in, so it is read for
+                    // every PLC. Leaving it inside the loop below cost the bulbs their colours.
                     for (int plc = 1; plc <= plcs.Length; plc++)
                     {
-                        plcs[plc - 1].SlaveId = signalData.ContainsKey($"PLC{plc}_SlaveId") ? signalData[$"PLC{plc}_SlaveId"] : string.Empty;
-                        plcs[plc - 1].FunctionCode = signalData.ContainsKey($"PLC{plc}_FnCode") ? signalData[$"PLC{plc}_FnCode"] : string.Empty;
-                        plcs[plc - 1].StartAddress = signalData.ContainsKey($"PLC{plc}_StartAddr") ? signalData[$"PLC{plc}_StartAddr"] : string.Empty;
-                        plcs[plc - 1].RegisterCount = signalData.ContainsKey($"PLC{plc}_NumReg") ? signalData[$"PLC{plc}_NumReg"] : string.Empty;
                         plcs[plc - 1].Status = signalData.ContainsKey($"PLC{plc}_Status") ? signalData[$"PLC{plc}_Status"] : string.Empty;
+                    }
+
+                    // A device still sending a key per value keeps working: the older keys fill any
+                    // PLC the block form did not.
+                    for (int plc = 1; plc <= plcs.Length; plc++)
+                    {
+                        if (plc <= slot)
+                        {
+                            continue;
+                        }
+
+                        plcs[plc - 1].SlaveId = signalData.ContainsKey($"PLC{plc}_SlaveId") ? signalData[$"PLC{plc}_SlaveId"] : string.Empty;
+
+                        // Each PLC reads several areas, one entry per function code:
+                        // PLC1_E1_FnCode, PLC1_E2_FnCode and so on.
+                        for (int entry = 1; entry <= PlcConfiguration.MaxEntries; entry++)
+                        {
+                            PlcEntry value = plcs[plc - 1].Entries[entry - 1];
+                            value.FunctionCode = signalData.ContainsKey($"PLC{plc}_E{entry}_FnCode") ? signalData[$"PLC{plc}_E{entry}_FnCode"] : string.Empty;
+                            value.StartAddress = signalData.ContainsKey($"PLC{plc}_E{entry}_StartAddr") ? signalData[$"PLC{plc}_E{entry}_StartAddr"] : string.Empty;
+                            value.RegisterCount = signalData.ContainsKey($"PLC{plc}_E{entry}_NumReg") ? signalData[$"PLC{plc}_E{entry}_NumReg"] : string.Empty;
+                        }
+
+                        // A device still sending the single-entry keys fills the first entry, so an
+                        // older firmware keeps working instead of showing an empty PLC.
+                        if (!plcs[plc - 1].Entries[0].HasValues)
+                        {
+                            PlcEntry first = plcs[plc - 1].Entries[0];
+                            first.FunctionCode = signalData.ContainsKey($"PLC{plc}_FnCode") ? signalData[$"PLC{plc}_FnCode"] : string.Empty;
+                            first.StartAddress = signalData.ContainsKey($"PLC{plc}_StartAddr") ? signalData[$"PLC{plc}_StartAddr"] : string.Empty;
+                            first.RegisterCount = signalData.ContainsKey($"PLC{plc}_NumReg") ? signalData[$"PLC{plc}_NumReg"] : string.Empty;
+                        }
                     }
                 }
                 else

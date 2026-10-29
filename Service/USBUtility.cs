@@ -66,7 +66,11 @@ namespace Device_Config_Tool.Service
                 }
                 catch
                 {
-                    Show("TimeOut 3000 milliseconds Exceeded", "Timeout", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    // The port closed or faulted under us - usually the LED poll and a save
+                    // meeting on the same port. Reporting it here would mean a dialog every 50 ms
+                    // from whatever thread happened to be reading, so the caller is left to judge
+                    // an empty reply: it knows what it asked for and how long it waited.
+                    break;
                 }
 
                 Thread.Sleep(50); // small polling delay

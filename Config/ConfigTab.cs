@@ -343,20 +343,40 @@ namespace Device_Config_Tool
                 bool isDeviceReady = !string.IsNullOrWhiteSpace(config.DevID)
                                      || !string.IsNullOrWhiteSpace(config.DeviceID);
 
-                UpdateButtonVisibility(btn_Update, isDeviceReady);
                 linkvisibility(Link_AboutMore, isDeviceReady);
-                UpdateButtonVisibility(btn_ModbusConfig, isDeviceReady);
-                UpdateButtonVisibility(btn_GSMConfig, isDeviceReady);
-                UpdateButtonVisibility(btn_AppConfig, isDeviceReady);
-                UpdateButtonVisibility(btn_ElapsedConfig, isDeviceReady);
-                UpdateButtonVisibility(btn_ADCTest, isDeviceReady);
-                UpdateButtonVisibility(btn_VasConfig, isDeviceReady);
-                UpdateButtonVisibility(btn_ModConfig, isDeviceReady);
-                UpdateButtonVisibility(btn_SignalConfig, isDeviceReady);
+                UpdateButtonVisibility(btn_ADCTest, isDeviceReady && TabAllowed("ADCTest"));
+
                 // DevID is set to string.Empty rather than null by the parser, so the old
                 // "!= null" test was always true and showed Logging even with nothing connected.
-                UpdateButtonVisibility(btn_Logging,
-                    !string.IsNullOrWhiteSpace(config.DevID) || !string.IsNullOrWhiteSpace(config.DeviceID));
+                bool hasIdentity = !string.IsNullOrWhiteSpace(config.DevID)
+                                   || !string.IsNullOrWhiteSpace(config.DeviceID);
+
+                // One list in tab order, used for both the buttons and their column widths, so the
+                // two cannot drift apart. Device Info is always on: it is the page the tool lands
+                // on, and a strip with nothing on it would be a dead end.
+                bool[] show =
+                {
+                    true,
+                    isDeviceReady && TabAllowed("DeviceConfig"),
+                    isDeviceReady && TabAllowed("Network"),
+                    isDeviceReady && TabAllowed("Modbus"),
+                    isDeviceReady && TabAllowed("ElapsedTime"),
+                    isDeviceReady && TabAllowed("Application"),
+                    isDeviceReady && TabAllowed("VAS"),
+                    isDeviceReady && TabAllowed("N58"),
+                    isDeviceReady && TabAllowed("Signal"),
+                    hasIdentity && TabAllowed("Logging"),
+                    isDeviceReady && TabAllowed("Update")
+                };
+
+                Button[] strip = TabButtons();
+                for (int i = 0; i < strip.Length; i++)
+                {
+                    UpdateButtonVisibility(strip[i], show[i]);
+                }
+
+                // The tabs this device does not show give their width back to the ones it does.
+                ArrangeTabStrip(show);
 
                 deviceConfig?.DeviceConfig();
                 deviceInfo?.DeviceInfo();
@@ -368,6 +388,12 @@ namespace Device_Config_Tool
                 modConfig?.LoadConfigToUI();
                 signalControl?.SignalInfo();
                 appConfig?.ApplicationInfo();
+
+                // Parameters this device does not use disappear, label and all, and their row
+                // closes up. Keyed the same way as the tabs: HideFields_<DevID> in App.config.
+                DeviceFieldVisibility.Apply(ResolveDeviceSetting("HideFields_"),
+                    deviceInfo, deviceConfig, networkConfig, modbusConfig, elapsedTime,
+                    appConfig, vasConfig, modConfig, signalControl);
 
                 if (btn_DeviceInfo.IsDisposed || btn_DeviceInfo.Disposing
                     || !btn_DeviceInfo.IsHandleCreated)
@@ -403,6 +429,35 @@ namespace Device_Config_Tool
         /// separate entries for different purposes without colliding in appSettings.
         /// Returns null when no matching entry exists.
         /// </summary>
+        /// <summary>
+        /// Which tabs this device shows, from App.config:
+        ///
+        ///     &lt;add key="Tabs_ET3100_2418_003" value="DeviceConfig,Network,Modbus,Logging,Update" /&gt;
+        ///
+        /// The key is Tabs_&lt;DevID|Device_ID|ProductId&gt;, the same lookup the image and the URL
+        /// use. A device with no entry shows every tab, which is how the tool behaved before, so
+        /// nothing changes until a device is listed. Device Info is never hidden - it is the page
+        /// the tool lands on, and a window with no tabs at all would be a dead end.
+        /// </summary>
+        private static bool TabAllowed(string tab)
+        {
+            string? allowed = ResolveDeviceSetting("Tabs_");
+            if (string.IsNullOrWhiteSpace(allowed))
+            {
+                return true;
+            }
+
+            foreach (string name in allowed.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (name.Trim().Equals(tab, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static string? ResolveDeviceSetting(string prefix)
         {
             var config = USB_communication.signalConfiguration;
@@ -534,6 +589,59 @@ namespace Device_Config_Tool
             {
                 control.Visible = isVisible;
             }
+        }
+
+        /// <summary>
+        /// The tab strip is a table of fixed columns, one per tab, so hiding a tab would otherwise
+        /// leave its column - and its share of the width - sitting empty. Giving a hidden tab a
+        /// width of zero lets the remaining ones spread across the strip, keeping their own
+        /// proportions. The weights are the ones the designer sets, caption width plus 30.
+        /// </summary>
+        private static readonly float[] TabWeights =
+        {
+            108F,   // Device Info
+            122F,   // Device Config
+            134F,   // Network Config
+            131F,   // Modbus Config
+            117F,   // ElapsedTime
+            151F,   // Application Config
+             62F,   // VAS
+            104F,   // N58 Config
+            117F,   // Signal Config
+             85F,   // Logging
+             84F    // Update
+        };
+
+        /// <summary>The tab buttons in strip order, matching TabWeights.</summary>
+        private Button[] TabButtons() => new[]
+        {
+            btn_DeviceInfo, Btn_DeviceConfig, btn_GSMConfig, btn_ModbusConfig, btn_ElapsedConfig,
+            btn_AppConfig, btn_VasConfig, btn_ModConfig, btn_SignalConfig, btn_Logging, btn_Update
+        };
+
+        private void ArrangeTabStrip(bool[] show)
+        {
+            if (IsDisposed || Disposing || tableLayoutPanel2.IsDisposed)
+            {
+                return;
+            }
+
+            if (tableLayoutPanel2.InvokeRequired)
+            {
+                tableLayoutPanel2.BeginInvoke(new Action(() => ArrangeTabStrip(show)));
+                return;
+            }
+
+            // Asked for, not as rendered: Control.Visible reports false for every child while the
+            // form itself is still hidden, which would zero the whole strip at startup.
+            tableLayoutPanel2.SuspendLayout();
+
+            for (int i = 0; i < show.Length && i < tableLayoutPanel2.ColumnStyles.Count; i++)
+            {
+                tableLayoutPanel2.ColumnStyles[i].Width = show[i] ? TabWeights[i] : 0F;
+            }
+
+            tableLayoutPanel2.ResumeLayout(true);
         }
 
         private void UpdateButtonVisibility(Button button, bool isVisible)
@@ -724,6 +832,11 @@ namespace Device_Config_Tool
         private void Log(string message)
         {
             loggingConsole?.AppendToConsole(message);
+
+            // The console already carries the handshake and the device's reply; the save side goes
+            // the same way, so the packet that went out and the ack that came back can be read
+            // straight from the window the tool was started in.
+            Console.WriteLine(message);
             Debug.WriteLine(message);
         }
 
@@ -798,6 +911,7 @@ namespace Device_Config_Tool
             }
 
             plcLedBusy = true;
+            bool openedHere = false;
 
             try
             {
@@ -806,6 +920,7 @@ namespace Device_Config_Tool
                     if (!USB_communication.serialPort.IsOpen)
                     {
                         USB_communication.serialPort.Open();
+                        openedHere = true;
                     }
 
                     USB_communication.serialPort.DiscardInBuffer();
@@ -826,7 +941,13 @@ namespace Device_Config_Tool
             }
             finally
             {
-                USBUtility.CloseSerialPort(USB_communication.serialPort);
+                // Only close what this tick opened. The port is shared with the save, and closing
+                // it under a transfer cut packets off partway through.
+                if (openedHere)
+                {
+                    USBUtility.CloseSerialPort(USB_communication.serialPort);
+                }
+
                 plcLedBusy = false;
             }
         }
@@ -1066,11 +1187,17 @@ namespace Device_Config_Tool
 
                     for (int plc = 0; plc < plcCount; plc++)
                     {
-                        PlcConfiguration entry = config.Plcs[plc];
-                        signalConfig.Add($"PLC{plc + 1}_SlaveId>{entry.SlaveId}");
-                        signalConfig.Add($"PLC{plc + 1}_FnCode>{entry.FunctionCode}");
-                        signalConfig.Add($"PLC{plc + 1}_StartAddr>{entry.StartAddress}");
-                        signalConfig.Add($"PLC{plc + 1}_NumReg>{entry.RegisterCount}");
+                        PlcConfiguration device = config.Plcs[plc];
+
+                        // One key per PLC, named by its slave id, holding its four reads in area
+                        // order: X, Y, M, D. A cleared area sends an empty group, so the third
+                        // group is always M bits whatever the operator left blank, and the device
+                        // can drop each read into its own slot.
+                        string reads = string.Join(";", device.Entries.Select(entry => entry.HasValues
+                            ? $"{entry.FunctionCode}:{entry.StartAddress}:{entry.RegisterCount}"
+                            : string.Empty));
+
+                        signalConfig.Add($"PLC{device.SlaveId}>{reads}");
                     }
                 }
 
@@ -1138,6 +1265,7 @@ namespace Device_Config_Tool
                     try
                     {
                         string dataToSend = formattedString.Substring(i, Math.Min(chunkSize, formattedString.Length - i));
+                        Console.WriteLine(dataToSend);
                         USB_communication.serialPort.Write(dataToSend);
                         isDataSentSuccessfully = true;
                         await Task.Delay(300);

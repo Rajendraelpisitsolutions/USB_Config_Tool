@@ -6,7 +6,13 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-	<ApplicationVersion>1.0.0.0</ApplicationVersion>
+	<!-- 1.1.0: the PLC Configuration section on the Modbus tab, the block-form PLC keys and
+	     the fixes that went with them. ApplicationVersion alone does not reach the exe, so
+	     Version, AssemblyVersion and FileVersion are set too. -->
+	<ApplicationVersion>1.1.0.0</ApplicationVersion>
+	<Version>1.1.0</Version>
+	<AssemblyVersion>1.1.0.0</AssemblyVersion>
+	<FileVersion>1.1.0.0</FileVersion>
   </PropertyGroup>
 
   <!--
