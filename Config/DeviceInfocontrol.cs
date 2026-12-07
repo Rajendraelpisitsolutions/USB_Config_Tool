@@ -30,6 +30,9 @@ namespace Device_Config_Tool.Config
                 }
 
                 // Note: combo/checkbox events are wired in Designer; no code-unsubscribe needed here.
+
+                // The designer's components container; this Dispose replaces the designer's own.
+                components?.Dispose();
             }
 
             base.Dispose(disposing);
@@ -71,17 +74,17 @@ namespace Device_Config_Tool.Config
                     chk_Calibration.Enabled = true;
                     chk_ReportToPendrive.Enabled = true;
                     // Software Update is for ET3300 only; every other device leaves it off.
-                    chk_SoftwareUpdate.Enabled = false;
+                    combo_SoftwareUpdate.Enabled = false;
                     break;
 
-                    
+
                 case "ET3300":
                     SetAllFieldsEditable();
                     combo_TestIdType.Enabled = false;
                     chk_Calibration.Enabled = false;
                     chk_ReportToPendrive.Enabled = false;
                     // The only device that offers Software Update.
-                    chk_SoftwareUpdate.Enabled = true;
+                    combo_SoftwareUpdate.Enabled = true;
                     break;
 
 
@@ -92,7 +95,7 @@ namespace Device_Config_Tool.Config
                     chk_Calibration.Enabled = true;
                     chk_ReportToPendrive.Enabled = true;
                     // Software Update is for ET3300 only; every other device leaves it off.
-                    chk_SoftwareUpdate.Enabled = false;
+                    combo_SoftwareUpdate.Enabled = false;
                     break;
 
                 case "IRD001":
@@ -105,7 +108,7 @@ namespace Device_Config_Tool.Config
                     combo_TestIdType.Enabled = false;
                     chk_Calibration.Enabled = false;
                     chk_ReportToPendrive.Enabled = false;
-                    chk_SoftwareUpdate.Enabled = false;
+                    combo_SoftwareUpdate.Enabled = false;
                     break;
 
                 case "IR010": 
@@ -138,8 +141,8 @@ namespace Device_Config_Tool.Config
                 chk_Calibration.Enabled = false;
             if (chk_ReportToPendrive != null && !chk_ReportToPendrive.IsDisposed && !chk_ReportToPendrive.Disposing)
                 chk_ReportToPendrive.Enabled = false;
-            if (chk_SoftwareUpdate != null && !chk_SoftwareUpdate.IsDisposed && !chk_SoftwareUpdate.Disposing)
-                chk_SoftwareUpdate.Enabled = false;
+            if (combo_SoftwareUpdate != null && !combo_SoftwareUpdate.IsDisposed && !combo_SoftwareUpdate.Disposing)
+                combo_SoftwareUpdate.Enabled = false;
         }
 
 
@@ -189,15 +192,15 @@ namespace Device_Config_Tool.Config
         #region Load Device Info
 
         /// <summary>
-        /// Whether the operator has asked for a software update, read straight from the checkbox.
-        /// The packet uses this rather than the model because ProcessDeviceInfo replaces the model
-        /// on every device poll, which would otherwise discard - or resurrect - the operator's choice
-        /// between ticking the box and pressing Update.
+        /// The Software Update option the operator has chosen (Disable, Latest or Old), read
+        /// straight from the dropdown. The packet sends its number (0, 1 or 2), not the word. The packet uses this rather than the model because
+        /// ProcessDeviceInfo replaces the model on every device poll, which would otherwise
+        /// discard the operator's choice between picking it and pressing Update.
         /// </summary>
-        public bool SoftwareUpdateRequested =>
-            chk_SoftwareUpdate != null
-            && !chk_SoftwareUpdate.IsDisposed
-            && chk_SoftwareUpdate.Checked;
+        public string SoftwareUpdateOption =>
+            combo_SoftwareUpdate != null && !combo_SoftwareUpdate.IsDisposed
+                ? SignalConfigurationModel.NormalizeSoftwareUpdate(combo_SoftwareUpdate.SelectedItem as string)
+                : SignalConfigurationModel.SoftwareUpdateDisabled;
 
         public void DeviceInfo()
         {
@@ -223,12 +226,10 @@ namespace Device_Config_Tool.Config
             SetComboBoxValue(combo_TestIdType, config.TestIdType);
             SetControlChecked(chk_Calibration, config.Calibration);
             SetControlChecked(chk_ReportToPendrive, config.ReportToPendrive);
-            // Software Update is a command, not a stored setting: it says what the operator is
-            // asking for now. Mirroring the device's own value made it self-sustaining - the device
-            // reported 1, the box ticked itself, and the next Update echoed 1 straight back, so it
-            // could never return to 0. It starts clear on every connect and only goes out as 1 when
-            // the operator ticks it.
-            SetControlChecked(chk_SoftwareUpdate, config.SoftwareUpdate);
+            // Shows what the device reports. The parser has already turned 0 / 1 / 2 into
+            // Disable / Latest / Old, and anything else into Disable, so the dropdown always
+            // lands on a real option.
+            SetComboBoxValue(combo_SoftwareUpdate, config.SoftwareUpdate);
 
             ApplyFieldPermissions();
         }
@@ -307,6 +308,12 @@ namespace Device_Config_Tool.Config
             combo_TestIdType.Items.Clear();
             combo_TestIdType.Items.AddRange(new[] { "Manual", "Automatic" });
             combo_TestIdType.DropDownStyle = ComboBoxStyle.DropDownList;
+
+            combo_SoftwareUpdate.Items.Clear();
+            combo_SoftwareUpdate.Items.AddRange(SignalConfigurationModel.SoftwareUpdateOptions);
+            combo_SoftwareUpdate.DropDownStyle = ComboBoxStyle.DropDownList;
+            // Never blank: until a device says otherwise, no update is requested.
+            combo_SoftwareUpdate.SelectedItem = SignalConfigurationModel.SoftwareUpdateDisabled;
         }
 
         #endregion
@@ -352,10 +359,14 @@ namespace Device_Config_Tool.Config
             USB_communication.signalConfiguration.Calibration = chk_Calibration.Checked;
         }
 
-        private void ChkSoftwareUpdate_CheckedChanged(object sender, EventArgs e)
+        #endregion
+
+        #region Software Update
+
+        private void ComboSoftwareUpdate_SelectedIndexChanged(object? sender, EventArgs e)
         {
             if (USB_communication.signalConfiguration == null) return;
-            USB_communication.signalConfiguration.SoftwareUpdate = chk_SoftwareUpdate.Checked;
+            USB_communication.signalConfiguration.SoftwareUpdate = SoftwareUpdateOption;
         }
 
         #endregion

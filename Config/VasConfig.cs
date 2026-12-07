@@ -1,6 +1,7 @@
 ﻿using Device_Config_Tool.Models;
 using Device_Config_Tool.Service;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -19,6 +20,7 @@ namespace Device_Config_Tool.Config
             cmb_Protocol.SelectedIndexChanged += CmbProtocol_SelectedIndexChanged;
         }
 
+        [MemberNotNull(nameof(_allFields))]
         private void InitializeFields()
         {
             _allFields = new TextBox[]

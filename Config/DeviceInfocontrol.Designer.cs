@@ -46,7 +46,7 @@ namespace Device_Config_Tool.Config
             Lbl_ReportToPendrive = new Label();
             chk_ReportToPendrive = new CheckBox();
             Lbl_SoftwareUpdate = new Label();
-            chk_SoftwareUpdate = new CheckBox();
+            combo_SoftwareUpdate = new ComboBox();
             tableLayoutPanel1.SuspendLayout();
             SuspendLayout();
             // 
@@ -91,7 +91,7 @@ namespace Device_Config_Tool.Config
             tableLayoutPanel1.Controls.Add(Lbl_ReportToPendrive, 3, 7);
             tableLayoutPanel1.Controls.Add(chk_ReportToPendrive, 4, 7);
             tableLayoutPanel1.Controls.Add(Lbl_SoftwareUpdate, 0, 8);
-            tableLayoutPanel1.Controls.Add(chk_SoftwareUpdate, 1, 8);
+            tableLayoutPanel1.Controls.Add(combo_SoftwareUpdate, 1, 8);
             tableLayoutPanel1.Dock = DockStyle.Top;
             tableLayoutPanel1.Location = new Point(0, 0);
             tableLayoutPanel1.Name = "tableLayoutPanel1";
@@ -470,18 +470,18 @@ namespace Device_Config_Tool.Config
             Lbl_SoftwareUpdate.TabIndex = 38;
             Lbl_SoftwareUpdate.Text = "Software Update";
             // 
-            // chk_SoftwareUpdate
-            // 
-            chk_SoftwareUpdate.Anchor = AnchorStyles.Left;
-            chk_SoftwareUpdate.AutoSize = true;
-            chk_SoftwareUpdate.Font = new Font("Calibri", 11.25F, FontStyle.Regular, GraphicsUnit.Point);
-            chk_SoftwareUpdate.Location = new Point(137, 310);
-            chk_SoftwareUpdate.Margin = new Padding(3, 6, 8, 6);
-            chk_SoftwareUpdate.Name = "chk_SoftwareUpdate";
-            chk_SoftwareUpdate.Size = new Size(15, 14);
-            chk_SoftwareUpdate.TabIndex = 39;
-            chk_SoftwareUpdate.UseVisualStyleBackColor = true;
-            chk_SoftwareUpdate.CheckedChanged += ChkSoftwareUpdate_CheckedChanged;
+            // combo_SoftwareUpdate
+            //
+            combo_SoftwareUpdate.Dock = DockStyle.Fill;
+            combo_SoftwareUpdate.DropDownStyle = ComboBoxStyle.DropDownList;
+            combo_SoftwareUpdate.Font = new Font("Calibri", 11.25F, FontStyle.Regular, GraphicsUnit.Point);
+            combo_SoftwareUpdate.FormattingEnabled = true;
+            combo_SoftwareUpdate.Location = new Point(137, 305);
+            combo_SoftwareUpdate.Margin = new Padding(3, 6, 8, 6);
+            combo_SoftwareUpdate.Name = "combo_SoftwareUpdate";
+            combo_SoftwareUpdate.Size = new Size(207, 26);
+            combo_SoftwareUpdate.TabIndex = 39;
+            combo_SoftwareUpdate.SelectedIndexChanged += ComboSoftwareUpdate_SelectedIndexChanged;
             // 
             // DeviceInfocontrol
             // 
@@ -519,9 +519,9 @@ namespace Device_Config_Tool.Config
         private Label Lbl_Calibration; private CheckBox chk_Calibration;
         private Label Lbl_ReportToPendrive; private CheckBox chk_ReportToPendrive;
 
-        // Row 8 - Software Update, laid out like the Calibration row above it: caption in the
-        // label column, checkbox in the field column.
+        // Row 8 - Software Update: caption in the label column, a Disable / Latest / Old
+        // dropdown (SwUpdate 0 / 1 / 2) in the field column, styled like Test Id Type.
         private Label Lbl_SoftwareUpdate;
-        private CheckBox chk_SoftwareUpdate;
+        private ComboBox combo_SoftwareUpdate;
     }
 }

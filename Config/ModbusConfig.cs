@@ -3,6 +3,7 @@ using Device_Config_Tool.Service;
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -44,6 +45,7 @@ namespace Device_Config_Tool.Config
             cmb_Protocol.SelectedIndexChanged += cmb_Protocol_SelectedIndexChanged;
         }
 
+        [MemberNotNull(nameof(_rtuFields), nameof(_tcpFields), nameof(_clientServerFields), nameof(_allFields))]
         private void InitializeControlGroups()
         {
             _rtuFields = new Control[]

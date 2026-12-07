@@ -6,9 +6,11 @@ namespace Device_Config_Tool.Config
 {
     public partial class ElapsedTime : UserControl
     {
-        private TextBox[] _ch1Fields;
-        private TextBox[] _ch2Fields;
-        private TextBox[] _allFields;
+        // Filled in the Load event, not the constructor, so they are null until the page first
+        // loads; every use checks for that.
+        private TextBox[]? _ch1Fields;
+        private TextBox[]? _ch2Fields;
+        private TextBox[]? _allFields;
 
         public ElapsedTime()
         {

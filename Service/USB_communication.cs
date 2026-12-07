@@ -22,11 +22,9 @@ namespace Device_Config_Tool.Service
     {
         public delegate void TextChangedEventHandler(string newText);
         public event TextChangedEventHandler? TextChanged;
-        public event EventHandler? ContentChanged;
 
         private ManagementEventWatcher? watcher;
 
-        private Timer? serialPortWatcher;
         private static List<string> connectedPorts = new List<string>();
         public static List<string> existingPorts = new List<string>();
         public static SignalConfigurationModel signalConfiguration = new SignalConfigurationModel();
@@ -88,13 +86,13 @@ namespace Device_Config_Tool.Service
             {
                 existingPorts.Clear();
 
-                string openConPort = null;
-                string fallbackPort = null;
+                string? openConPort = null;
+                string? fallbackPort = null;
 
                 foreach (var port in SerialPort.GetPortNames())
                 {
                     var device = GetDeviceFromPort(port);
-                    string deviceName = GetDeviceName(port);
+                    string? deviceName = GetDeviceName(port);
 
                     Console.WriteLine($"{port} -> {deviceName}");
 
@@ -112,7 +110,7 @@ namespace Device_Config_Tool.Service
                     }
                 }
 
-                string targetPort = openConPort ?? fallbackPort;
+                string? targetPort = openConPort ?? fallbackPort;
 
                 if (targetPort != null)
                 {
@@ -313,7 +311,7 @@ namespace Device_Config_Tool.Service
         /// so it stays synchronous: as an async method it returned an already-completed task, which
         /// made the caller look asynchronous without ever being so.
         /// </summary>
-        private bool SendCommand(string? command)
+        private bool SendCommand(string command)
         {
             try
             {
@@ -352,7 +350,7 @@ namespace Device_Config_Tool.Service
             }
         }
 
-        private ManagementObject GetDeviceFromPort(string port)
+        private ManagementObject? GetDeviceFromPort(string port)
         {
             try
             {
@@ -380,7 +378,7 @@ namespace Device_Config_Tool.Service
             return null;
         }
 
-        public string GetDeviceName(string portName)
+        public string? GetDeviceName(string portName)
         {
             using (var searcher = new ManagementObjectSearcher(
                 $"SELECT * FROM Win32_PnPEntity WHERE Name LIKE '%({portName})%'"))
@@ -479,16 +477,11 @@ namespace Device_Config_Tool.Service
                         signalData["reportPndrv"].Equals("Yes", StringComparison.OrdinalIgnoreCase) ||
                         signalData["reportPndrv"].Equals("true", StringComparison.OrdinalIgnoreCase) ||
                         signalData["reportPndrv"] == "1"),
-                        // Deliberately NOT read from the device. Software Update is a request the
-                        // operator makes, not a setting the device stores. Parsing it here made it
-                        // self-sustaining: the device reported 1, that became the model, and the
-                        // next Update echoed 1 straight back so it could never return to 0. The
-                        // checkbox is the only thing that sets it.
-                        
-                        SoftwareUpdate = signalData.ContainsKey("SwUpdate") && (
-                        signalData["SwUpdate"].Equals("Yes", StringComparison.OrdinalIgnoreCase) ||
-                        signalData["SwUpdate"].Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                        signalData["SwUpdate"] == "1"),
+                        // Software Update arrives as 0 (Disable), 1 (Latest) or 2 (Old). Anything
+                        // else - missing, the old Yes/No, an unknown number - reads as Disable, so a
+                        // stale value from the device can never be echoed back as an update request.
+                        SoftwareUpdate = SignalConfigurationModel.NormalizeSoftwareUpdate(
+                            signalData.ContainsKey("SwUpdate") ? signalData["SwUpdate"] : null),
                         ElpisServer = signalData.ContainsKey("ElpisServer") && signalData["ElpisServer"] == "Yes" ? "Yes" : "No",
                         ExtServer = signalData.ContainsKey("ExtServer") && signalData["ExtServer"] == "Yes" ? "Yes" : "No",
                         DevIP = signalData.ContainsKey("DevIP") ? signalData["DevIP"] : string.Empty,
@@ -594,6 +587,13 @@ namespace Device_Config_Tool.Service
                         RS485_Parity = signalData.ContainsKey("RS485_Parity") ? signalData["RS485_Parity"] : string.Empty,
                         RS485_DataBit = signalData.ContainsKey("RS485_DataBit") ? signalData["RS485_DataBit"] : string.Empty,
                         RS485_StopBit = signalData.ContainsKey("RS485_StopBit") ? signalData["RS485_StopBit"] : string.Empty,
+                        // Email (N58 Config page). "Receipient" is the firmware's own spelling.
+                        Email_Enable = signalData.ContainsKey("SmtpEnable") ? signalData["SmtpEnable"] : string.Empty,
+                        Email_User = signalData.ContainsKey("SmtpUser") ? signalData["SmtpUser"] : string.Empty,
+                        Email_Password = signalData.ContainsKey("SmtpPassword") ? signalData["SmtpPassword"] : string.Empty,
+                        Email_Recipient1 = signalData.ContainsKey("Receipient1") ? signalData["Receipient1"] : string.Empty,
+                        Email_Recipient2 = signalData.ContainsKey("Receipient2") ? signalData["Receipient2"] : string.Empty,
+                        Email_Recipient3 = signalData.ContainsKey("Receipient3") ? signalData["Receipient3"] : string.Empty,
                         //SingalList
                         SignalLists = signalData.ContainsKey("Signals_list") ? signalData["Signals_list"] : string.Empty,
                         SignalList1 = signalData.ContainsKey("Signal_1") ? signalData["Signal_1"] : string.Empty,
@@ -807,7 +807,7 @@ namespace Device_Config_Tool.Service
 
         private void ShowError(string? message)
         {
-            USBUtility.Show(message, "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            USBUtility.Show(message ?? string.Empty, "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void CloseSerialPort()

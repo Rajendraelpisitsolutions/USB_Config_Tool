@@ -21,7 +21,56 @@ namespace Device_Config_Tool.Models
         public string? CalibrationDate { get; set; }
         public bool Calibration { get; set; }
         public bool ReportToPendrive { get; set; }
-        public bool SoftwareUpdate { get; set; }
+        /// <summary>
+        /// The Software Update choice as the dropdown shows it: Disable, Latest or Old. The device
+        /// never sees these words; it gets the number from <see cref="SoftwareUpdateChoices"/>.
+        /// </summary>
+        public string SoftwareUpdate { get; set; } = SoftwareUpdateDisabled;
+
+        /// <summary>
+        /// Software Update as the firmware defines it (key SwUpdate): each dropdown option and the
+        /// number sent for it. Disable = 0, Latest = 1, Old = 2. Listed in dropdown order.
+        /// </summary>
+        public static readonly (string Name, string Code)[] SoftwareUpdateChoices =
+        {
+            ("Disable", "0"),
+            ("Latest", "1"),
+            ("Old", "2"),
+        };
+
+        /// <summary>What the Software Update dropdown offers, in the order it shows them.</summary>
+        public static readonly string[] SoftwareUpdateOptions =
+            Array.ConvertAll(SoftwareUpdateChoices, choice => choice.Name);
+
+        /// <summary>The safe default: no update is requested.</summary>
+        public const string SoftwareUpdateDisabled = "Disable";
+
+        /// <summary>
+        /// Maps what the device reports (0, 1 or 2) - or an option name, ignoring case - to the
+        /// dropdown option. Anything else (missing, blank, the old Yes/No, an unknown number)
+        /// becomes Disable, so an unexpected value can never start an update on its own.
+        /// </summary>
+        public static string NormalizeSoftwareUpdate(string? value)
+        {
+            string trimmed = value?.Trim() ?? string.Empty;
+            foreach (var (name, code) in SoftwareUpdateChoices)
+            {
+                if (trimmed == code || string.Equals(trimmed, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return name;
+                }
+            }
+
+            return SoftwareUpdateDisabled;
+        }
+
+        /// <summary>The number the firmware expects for an option: Disable 0, Latest 1, Old 2.</summary>
+        public static string SoftwareUpdateCode(string? option)
+        {
+            string name = NormalizeSoftwareUpdate(option);
+            return Array.Find(SoftwareUpdateChoices, choice => choice.Name == name).Code;
+        }
+
         public string? ExtServer { get; set; }
         public string? ElpisServer { get; set; }
         public string? DevIP { get; set; }
@@ -116,6 +165,17 @@ namespace Device_Config_Tool.Models
         public string? RS485_Parity { get; set; }
         public string? RS485_DataBit { get; set; }
         public string? RS485_StopBit { get; set; }
+        //Email (N58 Config page). Device keys: SmtpEnable, SmtpUser, SmtpPassword, Receipient1-3
+        /// <summary>
+        /// SmtpEnable as the device reported it (Yes/No). There is no box for it on the page, so it
+        /// is sent back unchanged and an Update never switches the device's email on or off.
+        /// </summary>
+        public string? Email_Enable { get; set; }
+        public string? Email_User { get; set; }
+        public string? Email_Password { get; set; }
+        public string? Email_Recipient1 { get; set; }
+        public string? Email_Recipient2 { get; set; }
+        public string? Email_Recipient3 { get; set; }
         //ADC Test
         public string? SignalZero { get; set; }
         public string? SignalOne { get; set; }

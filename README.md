@@ -14,13 +14,59 @@ acknowledgement, so a failed save can be read rather than guessed at.
 
 | Tab | Covers |
 | --- | --- |
-| Device Info | Identity, firmware and hardware versions, flash date |
-| Device Config | IP, port, gateway, RTC, posting time, PPR, software update flag |
+| Device Info | Identity, firmware and hardware versions, flash date, Software Update (ET3300) |
+| Device Config | IP, port, gateway, RTC, posting time, PPR |
 | Network Config | TCP, MQTT, WiFi or SATCOM, with the fields each protocol needs |
 | Modbus Config | RTU and TCP parameters, and the PLC poll list |
 | ElapsedTime | Buzzer and elapsed-time windows |
-| Application, VAS, N58, Signal | Per-product settings |
+| N58 Config | RS232, RS485 and Email (SMTP) settings |
+| Application, VAS, Signal | Per-product settings |
 | Logging | What the device reports while connected |
+
+## What's new
+
+Changes after 1.1.0.
+
+### Email settings on the N58 Config tab
+
+A new **Email** section sits below RS485. User and Password are on the left, and Recipient 1, 2
+and 3 are on the right. The tool reads these from the device and sends them back on **Update**.
+The firmware uses these keys for both reading and writing:
+
+| On screen | Device key |
+| --- | --- |
+| User | `SmtpUser` |
+| Password | `SmtpPassword` |
+| Recipient 1 / 2 / 3 | `Receipient1` / `Receipient2` / `Receipient3` (the firmware's spelling) |
+| *(no box)* | `SmtpEnable`, sent back exactly as the device reported it |
+
+The tool sends Email settings to **ET3300 only**. For any other device the boxes are read-only and
+none of these keys are sent. The rule is applied again on every device reply, so switching
+devices updates it.
+
+### Software Update is now a dropdown
+
+On the Device Info tab, the Software Update checkbox is now a dropdown with three options. The
+firmware gets a number on the `SwUpdate` key:
+
+| Option | Sent as |
+| --- | --- |
+| Disable | `SwUpdate>0` |
+| Latest | `SwUpdate>1` |
+| Old | `SwUpdate>2` |
+
+The dropdown shows what the device reports. Any other value, such as a missing key, the old
+`Yes`/`No` or an unknown number, shows as **Disable**, so an unexpected value can never start an
+update. The dropdown can be changed only on ET3300, and only ET3300 is sent `SwUpdate`.
+
+### Fixes
+
+- Signal Config: clearing the signal-count list no longer throws an error from inside the event
+  handler.
+- Cleaned up nullable types in the pages and in `USB_communication`, and turned off the warning
+  that .NET 6 is out of support. The project now builds with 0 warnings. The tool stays on .NET 6
+  because the PCs it runs on have the .NET 6 Desktop Runtime.
+- Removed unused fields (`serialPort`, `serialPortWatcher`, `ContentChanged`).
 
 ## PLC configuration
 

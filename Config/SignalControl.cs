@@ -1,5 +1,6 @@
 ﻿using Device_Config_Tool.Service;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -19,6 +20,7 @@ namespace Device_Config_Tool.Config
             LoadDropdown();
         }
 
+        [MemberNotNull(nameof(_signalFields), nameof(_signalLabels))]
         private void InitializeFields()
         {
             _signalFields = new TextBox[]
@@ -189,7 +191,12 @@ namespace Device_Config_Tool.Config
             {
                 return;
             }
-            int count = int.Parse(edit_SignalCount.SelectedItem.ToString());
+            // Nothing selected (the list was just cleared) or not a number: nothing to apply. This
+            // used to throw from inside the event handler.
+            if (!int.TryParse(edit_SignalCount.SelectedItem?.ToString(), out int count))
+            {
+                return;
+            }
 
             config.SignalLists = count.ToString();
 

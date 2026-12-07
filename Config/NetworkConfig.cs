@@ -1,4 +1,5 @@
 ﻿using Device_Config_Tool.Service;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 
 namespace Device_Config_Tool.Config
@@ -23,6 +24,8 @@ namespace Device_Config_Tool.Config
             edit_extServer.CheckedChanged += CheckBox_CheckedChanged;
         }
 
+        [MemberNotNull(nameof(_tcpFields), nameof(_mqttFields), nameof(_wifiFields),
+                       nameof(_satcomFields), nameof(_allFields), nameof(_fourGFields))]
         private void InitializeFieldGroups()
         {
             _tcpFields = new TextBox[]

@@ -48,6 +48,17 @@ namespace Device_Config_Tool.Config
             txt_RS485_DataBit = new TextBox();
             Lbl_RS485_StopBit = new Label();
             txt_RS485_StopBit = new TextBox();
+            Lbl_EmailHeader = new Label();
+            Lbl_Email_User = new Label();
+            txt_Email_User = new TextBox();
+            Lbl_Email_Password = new Label();
+            txt_Email_Password = new TextBox();
+            Lbl_Email_Recipient1 = new Label();
+            txt_Email_Recipient1 = new TextBox();
+            Lbl_Email_Recipient2 = new Label();
+            txt_Email_Recipient2 = new TextBox();
+            Lbl_Email_Recipient3 = new Label();
+            txt_Email_Recipient3 = new TextBox();
             tableLayoutPanel1.SuspendLayout();
             SuspendLayout();
             // 
@@ -88,6 +99,17 @@ namespace Device_Config_Tool.Config
             tableLayoutPanel1.Controls.Add(txt_RS485_DataBit, 1, 7);
             tableLayoutPanel1.Controls.Add(Lbl_RS485_StopBit, 3, 7);
             tableLayoutPanel1.Controls.Add(txt_RS485_StopBit, 4, 7);
+            tableLayoutPanel1.Controls.Add(Lbl_EmailHeader, 0, 8);
+            tableLayoutPanel1.Controls.Add(Lbl_Email_User, 0, 9);
+            tableLayoutPanel1.Controls.Add(txt_Email_User, 1, 9);
+            tableLayoutPanel1.Controls.Add(Lbl_Email_Password, 0, 10);
+            tableLayoutPanel1.Controls.Add(txt_Email_Password, 1, 10);
+            tableLayoutPanel1.Controls.Add(Lbl_Email_Recipient1, 3, 9);
+            tableLayoutPanel1.Controls.Add(txt_Email_Recipient1, 4, 9);
+            tableLayoutPanel1.Controls.Add(Lbl_Email_Recipient2, 3, 10);
+            tableLayoutPanel1.Controls.Add(txt_Email_Recipient2, 4, 10);
+            tableLayoutPanel1.Controls.Add(Lbl_Email_Recipient3, 3, 11);
+            tableLayoutPanel1.Controls.Add(txt_Email_Recipient3, 4, 11);
             tableLayoutPanel1.Dock = DockStyle.Fill;
             tableLayoutPanel1.Location = new Point(0, 0);
             tableLayoutPanel1.Margin = new Padding(0);
@@ -395,7 +417,127 @@ namespace Device_Config_Tool.Config
             txt_RS485_StopBit.Size = new Size(306, 23);
             txt_RS485_StopBit.TabIndex = 25;
             txt_RS485_StopBit.TextChanged += Text_TextChanged;
-            // 
+            //
+            // Lbl_EmailHeader
+            //
+            Lbl_EmailHeader.BackColor = Color.SteelBlue;
+            tableLayoutPanel1.SetColumnSpan(Lbl_EmailHeader, 6);
+            Lbl_EmailHeader.Dock = DockStyle.Fill;
+            Lbl_EmailHeader.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
+            Lbl_EmailHeader.ForeColor = Color.White;
+            Lbl_EmailHeader.Location = new Point(23, 320);
+            Lbl_EmailHeader.Name = "Lbl_EmailHeader";
+            Lbl_EmailHeader.Padding = new Padding(10, 0, 0, 0);
+            Lbl_EmailHeader.Size = new Size(954, 35);
+            Lbl_EmailHeader.TabIndex = 26;
+            Lbl_EmailHeader.Text = "Email";
+            Lbl_EmailHeader.TextAlign = ContentAlignment.MiddleLeft;
+            //
+            // Lbl_Email_User
+            //
+            Lbl_Email_User.Anchor = AnchorStyles.Right;
+            Lbl_Email_User.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+            Lbl_Email_User.Location = new Point(23, 362);
+            Lbl_Email_User.Name = "Lbl_Email_User";
+            Lbl_Email_User.Size = new Size(120, 25);
+            Lbl_Email_User.TabIndex = 27;
+            Lbl_Email_User.Text = "User ";
+            Lbl_Email_User.TextAlign = ContentAlignment.MiddleRight;
+            //
+            // txt_Email_User
+            //
+            txt_Email_User.Dock = DockStyle.Fill;
+            txt_Email_User.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            txt_Email_User.Location = new Point(149, 358);
+            txt_Email_User.Name = "txt_Email_User";
+            txt_Email_User.Size = new Size(306, 23);
+            txt_Email_User.TabIndex = 28;
+            txt_Email_User.TextChanged += Text_TextChanged;
+            //
+            // Lbl_Email_Password
+            //
+            Lbl_Email_Password.Anchor = AnchorStyles.Right;
+            Lbl_Email_Password.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+            Lbl_Email_Password.Location = new Point(23, 402);
+            Lbl_Email_Password.Name = "Lbl_Email_Password";
+            Lbl_Email_Password.Size = new Size(120, 25);
+            Lbl_Email_Password.TabIndex = 29;
+            Lbl_Email_Password.Text = "Password ";
+            Lbl_Email_Password.TextAlign = ContentAlignment.MiddleRight;
+            //
+            // txt_Email_Password
+            //
+            txt_Email_Password.Dock = DockStyle.Fill;
+            txt_Email_Password.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            txt_Email_Password.Location = new Point(149, 398);
+            txt_Email_Password.Name = "txt_Email_Password";
+            txt_Email_Password.Size = new Size(306, 23);
+            txt_Email_Password.TabIndex = 30;
+            txt_Email_Password.TextChanged += Text_TextChanged;
+            //
+            // Lbl_Email_Recipient1
+            //
+            Lbl_Email_Recipient1.Anchor = AnchorStyles.Right;
+            Lbl_Email_Recipient1.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+            Lbl_Email_Recipient1.Location = new Point(513, 362);
+            Lbl_Email_Recipient1.Name = "Lbl_Email_Recipient1";
+            Lbl_Email_Recipient1.Size = new Size(100, 25);
+            Lbl_Email_Recipient1.TabIndex = 31;
+            Lbl_Email_Recipient1.Text = "Recipient 1 ";
+            Lbl_Email_Recipient1.TextAlign = ContentAlignment.MiddleRight;
+            //
+            // txt_Email_Recipient1
+            //
+            txt_Email_Recipient1.Dock = DockStyle.Fill;
+            txt_Email_Recipient1.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            txt_Email_Recipient1.Location = new Point(619, 358);
+            txt_Email_Recipient1.Name = "txt_Email_Recipient1";
+            txt_Email_Recipient1.Size = new Size(306, 23);
+            txt_Email_Recipient1.TabIndex = 32;
+            txt_Email_Recipient1.TextChanged += Text_TextChanged;
+            //
+            // Lbl_Email_Recipient2
+            //
+            Lbl_Email_Recipient2.Anchor = AnchorStyles.Right;
+            Lbl_Email_Recipient2.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+            Lbl_Email_Recipient2.Location = new Point(513, 402);
+            Lbl_Email_Recipient2.Name = "Lbl_Email_Recipient2";
+            Lbl_Email_Recipient2.Size = new Size(100, 25);
+            Lbl_Email_Recipient2.TabIndex = 33;
+            Lbl_Email_Recipient2.Text = "Recipient 2 ";
+            Lbl_Email_Recipient2.TextAlign = ContentAlignment.MiddleRight;
+            //
+            // txt_Email_Recipient2
+            //
+            txt_Email_Recipient2.Dock = DockStyle.Fill;
+            txt_Email_Recipient2.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            txt_Email_Recipient2.Location = new Point(619, 398);
+            txt_Email_Recipient2.Name = "txt_Email_Recipient2";
+            txt_Email_Recipient2.Size = new Size(306, 23);
+            txt_Email_Recipient2.TabIndex = 34;
+            txt_Email_Recipient2.TextChanged += Text_TextChanged;
+            //
+            // Lbl_Email_Recipient3
+            //
+            Lbl_Email_Recipient3.Anchor = AnchorStyles.Right;
+            Lbl_Email_Recipient3.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
+            Lbl_Email_Recipient3.Location = new Point(513, 442);
+            Lbl_Email_Recipient3.Name = "Lbl_Email_Recipient3";
+            Lbl_Email_Recipient3.Size = new Size(100, 25);
+            Lbl_Email_Recipient3.TabIndex = 35;
+            Lbl_Email_Recipient3.Text = "Recipient 3 ";
+            Lbl_Email_Recipient3.TextAlign = ContentAlignment.MiddleRight;
+            //
+            // txt_Email_Recipient3
+            //
+            txt_Email_Recipient3.Dock = DockStyle.Fill;
+            txt_Email_Recipient3.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            txt_Email_Recipient3.Location = new Point(619, 438);
+            txt_Email_Recipient3.Name = "txt_Email_Recipient3";
+            txt_Email_Recipient3.Size = new Size(306, 23);
+            txt_Email_Recipient3.TabIndex = 36;
+            txt_Email_Recipient3.TextChanged += Text_TextChanged;
+            //
             // ModConfig
             // 
             AutoScaleMode = AutoScaleMode.None;
@@ -443,6 +585,19 @@ namespace Device_Config_Tool.Config
         private TextBox txt_RS485_DataBit;
         private Label Lbl_RS485_StopBit;
         private TextBox txt_RS485_StopBit;
+
+        // Email
+        private Label Lbl_EmailHeader;
+        private Label Lbl_Email_User;
+        private TextBox txt_Email_User;
+        private Label Lbl_Email_Password;
+        private TextBox txt_Email_Password;
+        private Label Lbl_Email_Recipient1;
+        private TextBox txt_Email_Recipient1;
+        private Label Lbl_Email_Recipient2;
+        private TextBox txt_Email_Recipient2;
+        private Label Lbl_Email_Recipient3;
+        private TextBox txt_Email_Recipient3;
 
     }
 }

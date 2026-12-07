@@ -98,7 +98,7 @@ namespace Device_Config_Tool.Config
             SetFieldsEditable(config.DevID);
         }
 
-        private void SetFieldsEditable(string deviceId)
+        private void SetFieldsEditable(string? deviceId)
         {
             switch (deviceId)
             {

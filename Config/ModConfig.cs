@@ -21,7 +21,6 @@ namespace Device_Config_Tool.Config
         private void ModConfig_Load(object sender, EventArgs e)
         {
             LoadConfigToUI();
-            ApplyPermissions();
         }
 
         #region Load UI
@@ -56,7 +55,18 @@ namespace Device_Config_Tool.Config
             txt_RS485_DataBit.Text = config.RS485_DataBit;
             txt_RS485_StopBit.Text = config.RS485_StopBit;
 
+            // Email
+            txt_Email_User.Text = config.Email_User;
+            txt_Email_Password.Text = config.Email_Password;
+            txt_Email_Recipient1.Text = config.Email_Recipient1;
+            txt_Email_Recipient2.Text = config.Email_Recipient2;
+            txt_Email_Recipient3.Text = config.Email_Recipient3;
+
             _isLoading = false;
+
+            // Re-applied on every device reply, not just when the page first opens: whether the
+            // Email boxes can be edited depends on what this reply contained.
+            ApplyPermissions();
         }
 
         #endregion
@@ -70,6 +80,7 @@ namespace Device_Config_Tool.Config
             {
                 return;
             }
+            // ET3300 only - the same device the Update button sends the Email settings to.
             bool isEditable = (config.DevID ?? config.DeviceID) == "ET3300";
             SetFieldsEditable(isEditable);
         }
@@ -90,6 +101,12 @@ namespace Device_Config_Tool.Config
             txt_RS485_BaudRate.ReadOnly = !editable;
             txt_RS485_DataBit.ReadOnly = !editable;
             txt_RS485_StopBit.ReadOnly = !editable;
+
+            txt_Email_User.ReadOnly = !editable;
+            txt_Email_Password.ReadOnly = !editable;
+            txt_Email_Recipient1.ReadOnly = !editable;
+            txt_Email_Recipient2.ReadOnly = !editable;
+            txt_Email_Recipient3.ReadOnly = !editable;
         }
 
         #endregion
@@ -178,8 +195,7 @@ namespace Device_Config_Tool.Config
             var config = USB_communication.signalConfiguration;
             if (config == null) return;
 
-            TextBox txt = sender as TextBox;
-            if (txt == null) return;
+            if (sender is not TextBox txt) return;
 
             if (txt == txt_RS232_Name)
             {
@@ -212,6 +228,26 @@ namespace Device_Config_Tool.Config
             else if (txt == txt_RS485_StopBit)
             {
                 config.RS485_StopBit = txt.Text;
+            }
+            else if (txt == txt_Email_User)
+            {
+                config.Email_User = txt.Text;
+            }
+            else if (txt == txt_Email_Password)
+            {
+                config.Email_Password = txt.Text;
+            }
+            else if (txt == txt_Email_Recipient1)
+            {
+                config.Email_Recipient1 = txt.Text;
+            }
+            else if (txt == txt_Email_Recipient2)
+            {
+                config.Email_Recipient2 = txt.Text;
+            }
+            else if (txt == txt_Email_Recipient3)
+            {
+                config.Email_Recipient3 = txt.Text;
             }
         }
         #endregion

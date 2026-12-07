@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+	<!-- .NET 6 is out of Microsoft support (NETSDK1138). The tool stays on net6.0-windows for now
+	     because the PCs it is installed on run the .NET 6 Desktop Runtime; moving to net8.0-windows
+	     is the real fix, and needs the .NET 8 runtime on those PCs. -->
+	<CheckEolTargetFramework>false</CheckEolTargetFramework>
 	<!-- 1.1.0: the PLC Configuration section on the Modbus tab, the block-form PLC keys and
 	     the fixes that went with them. ApplicationVersion alone does not reach the exe, so
 	     Version, AssemblyVersion and FileVersion are set too. -->

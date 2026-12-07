@@ -32,7 +32,6 @@ namespace Device_Config_Tool
         private readonly Userlogs getUserlogs;
         private readonly USB_communication usb;
 
-        private readonly SerialPort serialPort;
         private readonly logo logo;
 
         public static string? ProductId { get; private set; }
@@ -731,7 +730,7 @@ namespace Device_Config_Tool
             }
         }
 
-        private void SetButtonColor(Button clickedButton)
+        private void SetButtonColor(Button? clickedButton)
         {
             // Reset all button colors to default and set clicked button color to pale yellow
             foreach (var button in new[] { btn_DeviceInfo, Btn_DeviceConfig, btn_GSMConfig, btn_ModbusConfig, btn_ElapsedConfig, btn_AppConfig, btn_ADCTest, btn_VasConfig, btn_ModConfig, btn_SignalConfig, btn_Logging, btn_Update })
@@ -1060,9 +1059,9 @@ namespace Device_Config_Tool
                 signalConfig.Add($"HwVer>{config.HwVer}");
                 signalConfig.Add($"Flash_date>{config.FlashDt}");
 
-                // ET3300 belongs here too: it reports DevIP / DevPort / RTCTime and its Device
-                // Config page lets the operator edit them, but without this entry those edits were
-                // built into the UI and then never sent to the device.
+                // Devices whose Device Config tab can be edited. ET3300 is included because it
+                // reports DevIP, DevPort and RTCTime and the operator can edit them; without it here,
+                // those edits were made on screen but never sent to the device.
                 string[] groupDevices = { "EG6281_2630_008","ET3100_2418_003", "mDaq2_1", "EV5", "mDaq2_2", "ET3300" };
 
                 if (groupDevices.Contains(config.DevID))
@@ -1070,15 +1069,14 @@ namespace Device_Config_Tool
                     signalConfig.Add($"DevIP>{config.DevIP}");
                     signalConfig.Add($"DevPort>{config.DevPort}");
 
-                    // Reported by the device and shown on the Device Config page, but never sent
-                    // back until now, so the gateway could be read and never changed.
+                    // Sent back so the gateway and RTC time shown on the Device Config tab can be
+                    // changed, not just read.
                     signalConfig.Add($"DevGateway>{config.DevGateway}");
                     signalConfig.Add($"RTCTime>{config.RTCTime}");
 
-                    // Posting Time and PPR sit on the same Device Config page and the operator can
-                    // edit both, but neither was ever added to the payload, so those edits were
-                    // built into the model and then dropped when the form was rebuilt from the
-                    // device's next reply.
+                    // Posting Time and PPR are on the same tab and can be edited too. Without these
+                    // two lines, the edits were lost when the page reloaded from the device's
+                    // next reply.
                     signalConfig.Add($"PostingTime>{config.PostingTime}");
                     signalConfig.Add($"PPR>{config.PPR}");
                 }
@@ -1101,15 +1099,23 @@ namespace Device_Config_Tool
                     signalConfig.Add($"MenuDriven>{config.MenuDriven}");
                 }
 
-                // ET3300 is the only device that offers Software Update, so it is the only one that
-                // sends the flag. Sending it elsewhere would transmit a box the operator was never
-                // allowed to set.
+                // Settings only ET3300 offers. No other device is sent them: sending them elsewhere
+                // would transmit choices the operator was never allowed to make.
                 if (config.DevID == "ET3300")
                 {
-                    // Sent as Yes/No, the same words ElpisServer and ExtServer use. Spelt out
-                    // explicitly rather than interpolating the bool, which would render as
-                    // "True"/"False".
-                    signalConfig.Add($"SwUpdate>{(deviceInfo.SoftwareUpdateRequested ? "Yes" : "No")}");
+                    // Software Update (Device Info tab), sent as the firmware's number for the
+                    // chosen option: Disable = 0, Latest = 1, Old = 2.
+                    signalConfig.Add($"SwUpdate>{SignalConfigurationModel.SoftwareUpdateCode(deviceInfo.SoftwareUpdateOption)}");
+
+                    // Email settings (N58 Config tab), sent under the names the device reports
+                    // them by; "Receipient" is the firmware's spelling. SmtpEnable has no box on
+                    // the page, so it is sent back exactly as the device reported it.
+                    signalConfig.Add($"SmtpEnable>{config.Email_Enable}");
+                    signalConfig.Add($"SmtpUser>{config.Email_User}");
+                    signalConfig.Add($"SmtpPassword>{config.Email_Password}");
+                    signalConfig.Add($"Receipient1>{config.Email_Recipient1}");
+                    signalConfig.Add($"Receipient2>{config.Email_Recipient2}");
+                    signalConfig.Add($"Receipient3>{config.Email_Recipient3}");
                 }
 
                 // GSM Protocol
